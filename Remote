@@ -1,0 +1,196 @@
+-- Services
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+-- GUI
+local gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+gui.Name = "FireAllRemotesGUI"
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 320, 0, 250)
+frame.Position = UDim2.new(0.5, -160, 0.5, -125)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.Active = true
+frame.Draggable = true
+
+-- TextBox
+local box = Instance.new("TextBox", frame)
+box.Size = UDim2.new(1, -20, 0, 35)
+box.Position = UDim2.new(0, 10, 0, 10)
+box.PlaceholderText = "اكتب الاسم أو all"
+box.Text = ""
+box.BackgroundColor3 = Color3.fromRGB(45,45,45)
+box.TextColor3 = Color3.new(1,1,1)
+
+-- Button prefix / all
+local btnPrefix = Instance.new("TextButton", frame)
+btnPrefix.Size = UDim2.new(1, -20, 0, 45)
+btnPrefix.Position = UDim2.new(0, 10, 0, 55)
+btnPrefix.Text = "تشغيل على الاسم / الكل"
+btnPrefix.BackgroundColor3 = Color3.fromRGB(0,120,255)
+btnPrefix.TextColor3 = Color3.new(1,1,1)
+
+-- Button self
+local btnSelf = Instance.new("TextButton", frame)
+btnSelf.Size = UDim2.new(1, -20, 0, 45)
+btnSelf.Position = UDim2.new(0, 10, 0, 110)
+btnSelf.Text = "تشغيل عليّ فقط"
+btnSelf.BackgroundColor3 = Color3.fromRGB(0,200,100)
+btnSelf.TextColor3 = Color3.new(1,1,1)
+
+-- Red draggable button
+local btnRed = Instance.new("TextButton", frame)
+btnRed.Size = UDim2.new(0, 60, 0, 60)
+btnRed.Position = UDim2.new(1, -70, 1, -70)
+btnRed.Text = "🔥"
+btnRed.BackgroundColor3 = Color3.fromRGB(255,0,0)
+btnRed.TextColor3 = Color3.new(1,1,1)
+btnRed.AutoButtonColor = false
+
+-- New Button for player list
+local btnPlayerList = Instance.new("TextButton", frame)
+btnPlayerList.Size = UDim2.new(1, -20, 0, 45)
+btnPlayerList.Position = UDim2.new(0, 10, 0, 160)
+btnPlayerList.Text = "إظهار قائمة اللاعبين"
+btnPlayerList.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+btnPlayerList.TextColor3 = Color3.new(1, 1, 1)
+
+-- Frame for the player list (hidden initially)
+local playerListFrame = Instance.new("Frame", frame)
+playerListFrame.Size = UDim2.new(1, 0, 0, 150)
+playerListFrame.Position = UDim2.new(0, 0, 0, 210)
+playerListFrame.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+playerListFrame.Visible = false
+
+-- Table to store player toggle states
+local playerStatus = {}
+
+-- Function to create a button for each player
+local function createPlayerButton(player)
+    local playerButton = Instance.new("TextButton", playerListFrame)
+    playerButton.Size = UDim2.new(1, -20, 0, 35)
+    playerButton.Position = UDim2.new(0, 10, 0, (#playerListFrame:GetChildren() - 2) * 40)
+    playerButton.Text = player.Name
+    playerButton.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+    playerButton.TextColor3 = Color3.new(1, 1, 1)
+
+    -- Default status
+    playerStatus[player.Name] = "off"
+    
+    -- Button click logic for toggling on/off
+    playerButton.MouseButton1Click:Connect(function()
+        if playerStatus[player.Name] == "off" then
+            playerStatus[player.Name] = "on"
+            playerButton.Text = player.Name .. " (on)"
+        else
+            playerStatus[player.Name] = "off"
+            playerButton.Text = player.Name .. " (off)"
+        end
+    end)
+end
+
+-- Function to toggle player list visibility
+btnPlayerList.MouseButton1Click:Connect(function()
+    -- Toggle player list visibility
+    playerListFrame.Visible = not playerListFrame.Visible
+    
+    -- Clear existing buttons and repopulate
+    for _, child in ipairs(playerListFrame:GetChildren()) do
+        if child:IsA("TextButton") then
+            child:Destroy()
+        end
+    end
+
+    -- If visible, populate it with buttons for each player
+    if playerListFrame.Visible then
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                createPlayerButton(player)
+            end
+        end
+    end
+end)
+
+-- Drag logic for the red button
+local dragging = false
+local offset = Vector2.new(0,0)
+
+btnRed.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        offset = input.Position - btnRed.AbsolutePosition
+    end
+end)
+
+btnRed.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        btnRed.Position = UDim2.new(0, input.Position.X - offset.X, 0, input.Position.Y - offset.Y)
+    end
+end)
+
+btnRed.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+-- 🔧 get players (ALL or PREFIX)
+local function getPlayersByPrefix(prefix)
+    local list = {}
+    prefix = prefix:lower()
+
+    if prefix == "all" then
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and playerStatus[plr.Name] ~= "on" then
+                table.insert(list, plr)
+            end
+        end
+    else
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and playerStatus[plr.Name] ~= "on" then
+                if plr.Name:lower():sub(1, #prefix) == prefix then
+                    table.insert(list, plr)
+                end
+            end
+        end
+    end
+    return list
+end
+
+-- Fire all remotes
+local function fireAllRemotes(target)
+    for _, v in ipairs(game:GetDescendants()) do
+        if v:IsA("RemoteEvent") then
+            pcall(function()
+                v:FireServer(target)
+            end)
+        end
+    end
+end
+
+-- Prefix / all button
+btnPrefix.MouseButton1Click:Connect(function()
+    local txt = box.Text
+    if txt ~= "" then
+        for _, plr in ipairs(getPlayersByPrefix(txt)) do
+            fireAllRemotes(plr)
+        end
+    end
+end)
+
+-- Self only
+btnSelf.MouseButton1Click:Connect(function()
+    fireAllRemotes(LocalPlayer)
+end)
+
+-- Red button = نفس prefix / all
+btnRed.MouseButton1Click:Connect(function()
+    local txt = box.Text
+    if txt ~= "" then
+        for _, plr in ipairs(getPlayersByPrefix(txt)) do
+            fireAllRemotes(plr)
+        end
+    end
+end)
